@@ -1,0 +1,32 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q ios-ime.zip
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios-ime
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: ios-ime
+        run: |
+          xcodebuild -project LiXianIME.xcodeproj -scheme LiXianIME -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        working-directory: ios-ime
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qr ../LiXianIME-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LiXianIME-unsigned-ipa
+          path: LiXianIME-unsigned.ipa
